@@ -16,10 +16,10 @@ if [ $DEBUG = "true" ]; then
 fi
 
 : "${CLUSTER_NAME:=dev-library}"
-: "${FROM_CLUSTER_ID:=1}"
-: "${TO_CLUSTER_ID:=0}"
+: "${FROM_CLUSTER_ID:=0}"
+: "${TO_CLUSTER_ID:=1}"
 : "${NAMESPACE:=$1}"
-: "${EXCLUDE_RESOURCES:='certificaterequests.cert-manager.io,orders.acme.cert-manager.io,certificates.cert-manager.io,apps.catalog.cattle.io,configauditreports.aquasecurity.github.io,exposedsecretreports.aquasecurity.github.io,sbomreports.aquasecurity.github.io,vulnerabilityreports.aquasecurity.github.io,backup.postgresql.cnpg.io,cluster.postgresql.cnpg.io,scheduledbackup.postgresql.cnpg.io'}"
+: "${EXCLUDE_RESOURCES:='certificaterequests.cert-manager.io,orders.acme.cert-manager.io,certificates.cert-manager.io,apps.catalog.cattle.io,configauditreports.aquasecurity.github.io,exposedsecretreports.aquasecurity.github.io,sbomreports.aquasecurity.github.io,vulnerabilityreports.aquasecurity.github.io,backup.postgresql.cnpg.io,cluster.postgresql.cnpg.io,scheduledbackup.postgresql.cnpg.io,backups.k8s.mariadb.com,connections.k8s.mariadb.com,databases.k8s.mariadb.com,externalmariadbs.k8s.mariadb.com,grants.k8s.mariadb.com,mariadbs.k8s.mariadb.com,maxscales.k8s.mariadb.com,physicalbackups.k8s.mariadb.com,pointintimerecoveries.k8s.mariadb.com,restores.k8s.mariadb.com,sqljobs.k8s.mariadb.com,users.k8s.mariadb.com'}"
 # If BACKUP_NAME is not given, a new backup will be generated.
 : "${BACKUP_NAME:=}"
 
@@ -89,6 +89,23 @@ while ! velero get backups | grep -q "$BACKUP_NAME"; do
   echo "Waiting for backup $BACKUP_NAME..."
   sleep 5 
 done
+
+# Add velero mappings. Update mappings as required:
+echo
+echo "Configuring Velero storage class mapping..."
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: change-storage-class-config
+  namespace: velero
+  labels:
+    velero.io/plugin-config: ""
+    velero.io/change-storage-class: RestoreItemAction
+data:
+  hammerspace-file: harvester-block
+EOF
+
 
 echo
 echo Restoring backup $BACKUP_NAME
